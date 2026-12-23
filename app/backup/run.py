@@ -7,6 +7,8 @@ Usage:
 from __future__ import annotations
 
 import logging
+import re
+import subprocess
 import tempfile
 from pathlib import Path
 from uuid import uuid4
@@ -98,8 +100,27 @@ def main() -> int:
         )
         return 0
     except Exception as exc:
-        safe_err = f"{type(exc).__name__}"
-        logger.error("backup_failed", extra={"run_id": str(run_id), "error_type": safe_err})
+        if isinstance(exc, subprocess.CalledProcessError):
+            tool = Path(str(exc.cmd[0])).name if exc.cmd else "unknown"
+            raw_err = exc.stderr if isinstance(exc.stderr, str) else ""
+            redacted = re.sub(r"postgres(?:ql)?(?:\+\w+)?://\S+", "[REDACTED_URL]", raw_err)
+            redacted = re.sub(r"AGE-SECRET-KEY-\S+", "[REDACTED_KEY]", redacted)
+            redacted = re.sub(r"age1[0-9a-z]+", "[REDACTED_RECIPIENT]", redacted)
+            redacted = " ".join(redacted.split())[:300]
+            safe_err = f"CalledProcessError:{tool}:{exc.returncode}"
+            logger.error(
+                "backup_failed",
+                extra={
+                    "run_id": str(run_id),
+                    "error_type": safe_err,
+                    "tool": tool,
+                    "returncode": exc.returncode,
+                    "stderr_summary": redacted,
+                },
+            )
+        else:
+            safe_err = f"{type(exc).__name__}"
+            logger.error("backup_failed", extra={"run_id": str(run_id), "error_type": safe_err})
         with session_scope(direct=True) as session:
             run_row = session.get(BackupRunModel, run_id)
             if run_row is not None:
