@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}History — {{ app_name }}{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Transaction History</h1>
+  <form method="get" action="/transactions" class="filter-grid">
+    <select name="account_id" aria-label="Account">
+      <option value="">All accounts</option>
+      {% for acc in accounts %}
+        <option value="{{ acc.id }}" {% if filters.account_id == acc.id|string %}selected{% endif %}>
+          {{ acc.name }}{% if acc.archived %} (archived){% endif %}
+        </option>
+      {% endfor %}
+    </select>
+    <select name="category_id" aria-label="Category">
+      <option value="">All categories</option>
+      {% for cat in categories %}
+        <option value="{{ cat.id }}" {% if filters.category_id == cat.id|string %}selected{% endif %}>
+          {{ cat.name }} ({{ cat.kind }})
+        </option>
+      {% endfor %}
+    </select>
+    <select name="direction" aria-label="Direction">
+      <option value="">In & Out</option>
+      <option value="out" {% if filters.direction == 'out' %}selected{% endif %}>Out</option>
+      <option value="in" {% if filters.direction == 'in' %}selected{% endif %}>In</option>
+    </select>
+    <input type="date" name="start_date" value="{{ filters.start_date }}" aria-label="Start date">
+    <input type="date" name="end_date" value="{{ filters.end_date }}" aria-label="End date">
+    <div class="filter-actions">
+      <button type="submit" class="btn-primary">Filter</button>
+      <a href="/transactions" class="btn-ghost">Reset</a>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  {% if items %}
+  <div class="tx-list">
+    {% for tx in items %}
+    <article class="tx-row {% if tx.is_reversed or tx.source == 'reversal' %}tx-muted{% endif %}">
+      <div class="tx-main">
+        <div class="tx-top">
+          <strong>
+            {% if tx.source == 'transfer' %}Transfer
+            {% elif tx.source == 'opening' %}Opening Balance
+            {% elif tx.source == 'reversal' %}Reversal
+            {% elif tx.category_id %}{{ category_map.get(tx.category_id, 'Category') }}
+            {% else %}Uncategorized{% endif %}
+          </strong>
+          <span class="tx-amt {% if tx.direction == 'in' %}amt-in{% else %}amt-out{% endif %}">
+            {% if tx.direction == 'in' %}+{% else %}-{% endif %}{{ tx.amount_paise | inr }}
+          </span>
+        </div>
+        <div class="tx-sub muted small">
+          <span>{{ tx.occurred_on }}</span>
+          <span>· {{ account_map.get(tx.account_id, 'Account') }}</span>
+          {% if tx.payee %}<span>· {{ tx.payee }}</span>{% endif %}
+          {% if tx.note %}<span>· {{ tx.note }}</span>{% endif %}
+          {% if tx.source == 'recurring' %}<span class="pill">recurring</span>{% endif %}
+          {% if tx.is_reversed %}<span class="pill">reversed</span>{% endif %}
+        </div>
+      </div>
+      {% if not tx.is_reversed and tx.source != 'reversal' %}
+      <form method="post" action="/transactions/{{ tx.id }}/reverse" class="tx-action" data-confirm="Reverse this entry? The original stays in history and an opposite entry is added.">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="idempotency_key" value="{{ rev_keys[tx.id|string] }}">
+        <button type="submit" class="btn-ghost btn-sm">Reverse</button>
+      </form>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </div>
+  {% if next_url %}
+    <div class="pager">
+      <a href="{{ next_url }}" class="btn-ghost">Load older entries →</a>
+    </div>
+  {% endif %}
+  {% else %}
+    <p class="muted">No transactions match these filters.</p>
+  {% endif %}
+</section>
+{% endblock %}

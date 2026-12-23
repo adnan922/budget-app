@@ -1,0 +1,64 @@
+name: Monthly Restore Verification (Fake Data)
+
+on:
+  schedule:
+    # First Sunday of each month at 03:00 UTC
+    - cron: "0 3 1-7 * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  restore-test:
+    # Never uses the real database or real age private key (Decision D8 / PRD Q4).
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: ci_user
+          POSTGRES_PASSWORD: ci_password
+          POSTGRES_DB: budget_restore_source_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install PostgreSQL 18 client (PGDG) and age
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends postgresql-common age
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y --no-install-recommends postgresql-client-18
+
+      - name: Install app dependencies
+        run: |
+          pip install --upgrade pip
+          pip install .
+
+      - name: Create target throwaway database
+        env:
+          PGPASSWORD: ci_password
+        run: createdb -h localhost -U ci_user budget_restore_target_test
+
+      - name: Run round-trip backup & restore verification with ephemeral key
+        env:
+          APP_ENV: test
+          SESSION_SECRET: restore-test-only-secret-00000000000000000000000
+          DATABASE_URL: postgresql+psycopg://ci_user:ci_password@localhost:5432/budget_restore_source_test
+          DATABASE_DIRECT_URL: postgresql+psycopg://ci_user:ci_password@localhost:5432/budget_restore_source_test
+          RESTORE_TARGET_DATABASE_URL: postgresql+psycopg://ci_user:ci_password@localhost:5432/budget_restore_target_test
+        run: python -m app.backup.restore_test

@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Add Entry — {{ app_name }}{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Add Entry</h1>
+  {% if not accounts %}
+    <p class="muted">You need at least one active account before recording an entry. <a href="/settings">Create one in Settings</a>.</p>
+  {% else %}
+  <div class="tabs" role="tablist">
+    <a href="/add?kind=expense" class="tab {% if form.kind == 'expense' %}active{% endif %}">Expense</a>
+    <a href="/add?kind=credit" class="tab {% if form.kind == 'credit' %}active{% endif %}">Credit</a>
+    <a href="/add?kind=transfer" class="tab {% if form.kind == 'transfer' %}active{% endif %}">Transfer</a>
+  </div>
+
+  <form method="post" action="/add" class="stack" data-prevent-double-submit="true">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="idempotency_key" value="{{ form.idempotency_key }}">
+    <input type="hidden" name="kind" value="{{ form.kind }}">
+
+    <label class="field">
+      <span>Amount (₹)</span>
+      <input type="text" inputmode="decimal" name="amount" value="{{ form.amount }}" placeholder="0.00" required autofocus>
+    </label>
+
+    <label class="field">
+      <span>{% if form.kind == 'transfer' %}From Account{% else %}Account{% endif %}</span>
+      <select name="account_id" required>
+        <option value="">Select account...</option>
+        {% for acc in accounts %}
+          <option value="{{ acc.id }}" {% if form.account_id == acc.id|string %}selected{% endif %}>
+            {{ acc.name }} ({{ acc.type }})
+          </option>
+        {% endfor %}
+      </select>
+    </label>
+
+    {% if form.kind == 'transfer' %}
+    <label class="field">
+      <span>To Account</span>
+      <select name="to_account_id" required>
+        <option value="">Select destination...</option>
+        {% for acc in accounts %}
+          <option value="{{ acc.id }}" {% if form.to_account_id == acc.id|string %}selected{% endif %}>
+            {{ acc.name }} ({{ acc.type }})
+          </option>
+        {% endfor %}
+      </select>
+    </label>
+    {% else %}
+    <label class="field">
+      <span>Category (optional)</span>
+      <select name="category_id">
+        <option value="">Uncategorized</option>
+        {% set cats = income_categories if form.kind == 'credit' else expense_categories %}
+        {% for cat in cats %}
+          <option value="{{ cat.id }}" {% if form.category_id == cat.id|string %}selected{% endif %}>
+            {{ cat.name }}
+          </option>
+        {% endfor %}
+      </select>
+    </label>
+    {% endif %}
+
+    <label class="field">
+      <span>Date</span>
+      <input type="date" name="occurred_on" value="{{ form.occurred_on }}" required>
+    </label>
+
+    {% if form.kind != 'transfer' %}
+    <label class="field">
+      <span>Payee (optional, encrypted)</span>
+      <input type="text" name="payee" value="{{ form.payee }}" maxlength="200" placeholder="Who did you pay or receive from?">
+    </label>
+    {% endif %}
+
+    <label class="field">
+      <span>Note (optional, encrypted)</span>
+      <input type="text" name="note" value="{{ form.note }}" maxlength="500" placeholder="Private memo">
+    </label>
+
+    <button type="submit" class="btn-primary">
+      {% if form.kind == 'transfer' %}Save Transfer{% elif form.kind == 'credit' %}Save Credit{% else %}Save Expense{% endif %}
+    </button>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

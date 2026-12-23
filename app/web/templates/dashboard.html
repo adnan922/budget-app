@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — {{ app_name }}{% endblock %}
+{% block content %}
+{% if posted_recurring_count > 0 %}
+  <div class="alert alert-ok" role="status">
+    Posted {{ posted_recurring_count }} due recurring credit{{ 's' if posted_recurring_count != 1 else '' }}.
+  </div>
+{% endif %}
+{% if failed_recurring_labels %}
+  <div class="alert alert-warn" role="alert">
+    Could not post recurring rule(s): {{ failed_recurring_labels | join(', ') }}. Check whether the target account is archived.
+  </div>
+{% endif %}
+
+<section class="hero-card">
+  <div class="hero-top">
+    <div>
+      <p class="muted small">Total Balance</p>
+      <h1 class="balance-total">{{ total_balance | inr }}</h1>
+    </div>
+    <span class="badge badge-{{ backup_badge.state }}">{{ backup_badge.text }}</span>
+  </div>
+  <div class="hero-meta">
+    <div>
+      <span class="muted small">{{ month_label }} spend</span>
+      <strong class="amt-out">{{ month_spend_total | inr }}</strong>
+    </div>
+    <div>
+      <span class="muted small">{{ month_label }} income</span>
+      <strong class="amt-in">{{ month_income_total | inr }}</strong>
+    </div>
+    <a href="/add" class="btn-primary">+ Add Entry</a>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Accounts</h2>
+  {% if account_balances %}
+  <div class="account-grid">
+    {% for item in account_balances %}
+    <a href="/transactions?account_id={{ item.account.id }}" class="account-tile">
+      <span class="muted small">{{ item.account.type | capitalize }}</span>
+      <strong>{{ item.account.name }}</strong>
+      <span class="tile-amount">{{ item.balance_paise | inr }}</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="muted">No accounts yet. <a href="/settings">Create your first account</a> (with an optional opening balance).</p>
+  {% endif %}
+</section>
+
+<div class="grid-2">
+  <section class="card">
+    <h2>Spend by Category ({{ month_label }})</h2>
+    {% if cat_summary %}
+      <div class="chart-wrap">
+        <canvas id="categoryChart"></canvas>
+      </div>
+      <script id="category-chart-data" type="application/json">{{ cat_chart_data | tojson }}</script>
+      <ul class="summary-list">
+        {% for row in cat_summary %}
+        <li>
+          <span>{{ row.label }}</span>
+          <strong>{{ row.expense_paise | inr }}</strong>
+        </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">No expenses recorded this month yet.</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>Last 6 Months</h2>
+    <div class="chart-wrap">
+      <canvas id="monthlyChart"></canvas>
+    </div>
+    <script id="monthly-chart-data" type="application/json">{{ month_chart_data | tojson }}</script>
+  </section>
+</div>
+{% endblock %}

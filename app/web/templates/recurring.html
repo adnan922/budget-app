@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Recurring Credits — {{ app_name }}{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Add Monthly Credit Rule</h1>
+  <p class="muted small">Credits post automatically on the 1st–28th whenever you open the app. Edits affect future months only.</p>
+  {% if not accounts %}
+    <p class="muted">Create an active account in <a href="/settings">Settings</a> first.</p>
+  {% else %}
+  <form method="post" action="/recurring" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="grid-2">
+      <label class="field">
+        <span>Label (non-sensitive plaintext)</span>
+        <input type="text" name="label" value="{{ form.label }}" maxlength="120" placeholder="Monthly Salary" required>
+      </label>
+      <label class="field">
+        <span>Amount (₹)</span>
+        <input type="text" inputmode="decimal" name="amount" value="{{ form.amount }}" placeholder="50000.00" required>
+      </label>
+    </div>
+    <div class="grid-2">
+      <label class="field">
+        <span>Account</span>
+        <select name="account_id" required>
+          <option value="">Select account...</option>
+          {% for acc in accounts %}
+            <option value="{{ acc.id }}" {% if form.account_id == acc.id|string %}selected{% endif %}>{{ acc.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="field">
+        <span>Income Category (optional)</span>
+        <select name="category_id">
+          <option value="">Uncategorized</option>
+          {% for cat in income_categories %}
+            <option value="{{ cat.id }}" {% if form.category_id == cat.id|string %}selected{% endif %}>{{ cat.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+    <div class="grid-3">
+      <label class="field">
+        <span>Day of Month (1–28)</span>
+        <input type="number" name="day_of_month" min="1" max="28" value="{{ form.day_of_month }}" required
+               hx-get="/recurring/preview" hx-trigger="change" hx-target="#backfill-preview" hx-include="closest form">
+      </label>
+      <label class="field">
+        <span>Start Date</span>
+        <input type="date" name="start_date" value="{{ form.start_date }}" required
+               hx-get="/recurring/preview" hx-trigger="change, load" hx-target="#backfill-preview" hx-include="closest form">
+      </label>
+      <label class="field">
+        <span>End Date (optional)</span>
+        <input type="date" name="end_date" value="{{ form.end_date }}"
+               hx-get="/recurring/preview" hx-trigger="change" hx-target="#backfill-preview" hx-include="closest form">
+      </label>
+    </div>
+    <div id="backfill-preview"></div>
+    <button type="submit" class="btn-primary">Save Rule</button>
+  </form>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Existing Rules</h2>
+  {% if rules %}
+  <div class="stack">
+    {% for rule in rules %}
+    <div class="rule-row {% if not rule.active %}tx-muted{% endif %}">
+      <div class="rule-info">
+        <strong>{{ rule.label }}</strong>
+        {% if not rule.active %}<span class="pill">stopped</span>{% endif %}
+        <p class="muted small">
+          {{ rule.amount_paise | inr }} on day {{ rule.day_of_month }} · {{ account_map.get(rule.account_id, 'Account') }}
+          · from {{ rule.start_date }}{% if rule.end_date %} to {{ rule.end_date }}{% endif %}
+          {% if rule.last_posted_month %} · last posted {{ rule.last_posted_month }}{% endif %}
+        </p>
+      </div>
+      {% if rule.active %}
+      <div class="rule-actions">
+        <form method="post" action="/recurring/{{ rule.id }}/update" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="text" inputmode="decimal" name="amount" value="{{ rule.amount_paise | rupees_plain }}" aria-label="New amount" class="input-sm">
+          <input type="number" name="day_of_month" min="1" max="28" value="{{ rule.day_of_month }}" aria-label="Day" class="input-xs">
+          <button type="submit" class="btn-ghost btn-sm">Update</button>
+        </form>
+        <form method="post" action="/recurring/{{ rule.id }}/deactivate" data-confirm="Stop this recurring rule?">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="btn-danger-ghost btn-sm">Stop</button>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+    <p class="muted">No recurring credit rules yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

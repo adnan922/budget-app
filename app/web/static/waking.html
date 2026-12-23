@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Waking up — Budget App</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <style>
+    .wake-box { max-width: 380px; margin: 6rem auto; text-align: center; padding: 2rem 1.25rem; }
+    .spinner {
+      width: 36px; height: 36px; border: 4px solid #e2e8f0; border-top-color: #0f766e;
+      border-radius: 50%; margin: 0 auto 1rem; animation: spin 0.9s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <main class="card wake-box">
+    <div class="spinner" aria-hidden="true"></div>
+    <h1>Waking up the server…</h1>
+    <p class="muted">Free-tier hosting sleeps after inactivity. This usually takes 30–60 seconds. You will be redirected automatically.</p>
+    <p id="wake-status" class="muted small">Checking readiness…</p>
+  </main>
+  <script src="/static/wake.js"></script>
+</body>
+</html>

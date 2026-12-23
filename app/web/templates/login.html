@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Sign in — {{ app_name }}{% endblock %}
+{% block content %}
+<section class="card auth-card">
+  <h1>{{ app_name }}</h1>
+  <p class="muted">Sign in with your account credentials. No public sign-up in v1.</p>
+  <form method="post" action="/login" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label class="field">
+      <span>Username</span>
+      <input type="text" name="username" value="{{ username }}" autocomplete="username" required autofocus>
+    </label>
+    <label class="field">
+      <span>Password</span>
+      <input type="password" name="password" autocomplete="current-password" required>
+    </label>
+    <button type="submit" class="btn-primary">Sign in</button>
+  </form>
+  <p class="muted small">Forgot your password? Use <code>python -m app.auth.reset_password</code> with your offline recovery key.</p>
+</section>
+{% endblock %}

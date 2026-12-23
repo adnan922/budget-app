@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Settings — {{ app_name }}{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Accounts</h1>
+  <form method="post" action="/settings/accounts" class="grid-4">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="idempotency_key" value="{{ acc_idem_key }}">
+    <input type="text" name="name" placeholder="Account name" maxlength="100" required>
+    <select name="type">
+      <option value="bank">Bank</option>
+      <option value="cash">Cash</option>
+      <option value="wallet">Wallet</option>
+    </select>
+    <input type="text" inputmode="decimal" name="opening_balance" placeholder="Opening ₹ (0)" value="0">
+    <button type="submit" class="btn-primary">Add Account</button>
+  </form>
+
+  <ul class="manage-list">
+    {% for acc in accounts %}
+    <li class="{% if acc.archived %}tx-muted{% endif %}">
+      <form method="post" action="/settings/accounts/{{ acc.id }}/rename" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="text" name="name" value="{{ acc.name }}" maxlength="100" required>
+        <span class="pill">{{ acc.type }}</span>
+        {% if acc.archived %}<span class="pill">archived</span>{% endif %}
+        <button type="submit" class="btn-ghost btn-sm">Rename</button>
+      </form>
+      {% if not acc.archived %}
+      <form method="post" action="/settings/accounts/{{ acc.id }}/archive" data-confirm="Archive this account? Past entries stay in history, but new entries will be blocked.">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="btn-danger-ghost btn-sm">Archive</button>
+      </form>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section class="card">
+  <h2>Categories</h2>
+  <form method="post" action="/settings/categories" class="grid-3">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="text" name="name" placeholder="Category name" maxlength="100" required>
+    <select name="kind">
+      <option value="expense">Expense</option>
+      <option value="income">Income</option>
+    </select>
+    <button type="submit" class="btn-primary">Add Category</button>
+  </form>
+
+  <ul class="manage-list">
+    {% for cat in categories %}
+    <li>
+      <form method="post" action="/settings/categories/{{ cat.id }}/rename" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="text" name="name" value="{{ cat.name }}" maxlength="100" required>
+        <span class="pill">{{ cat.kind }}</span>
+        <button type="submit" class="btn-ghost btn-sm">Rename</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section class="card">
+  <h2>Security — Change Password</h2>
+  <p class="muted small">Changing your password re-wraps your encryption key without re-encrypting stored notes, and signs out other sessions. Your offline recovery key remains unchanged.</p>
+  <form method="post" action="/settings/password" class="stack narrow-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label class="field">
+      <span>Current password</span>
+      <input type="password" name="current_password" autocomplete="current-password" required>
+    </label>
+    <label class="field">
+      <span>New password (min 12 chars)</span>
+      <input type="password" name="new_password" autocomplete="new-password" minlength="12" required>
+    </label>
+    <label class="field">
+      <span>Confirm new password</span>
+      <input type="password" name="confirm_password" autocomplete="new-password" minlength="12" required>
+    </label>
+    <button type="submit" class="btn-primary">Update Password</button>
+  </form>
+</section>
+{% endblock %}

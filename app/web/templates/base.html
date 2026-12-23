@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f766e">
+  <title>{% block title %}{{ app_name }}{% endblock %}</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/static/icons/icon-192.png" sizes="192x192">
+  <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.4/dist/htmx.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  <script src="/static/app.js" defer></script>
+</head>
+<body data-csrf="{{ csrf_token }}">
+  {% if user %}
+  <header class="topbar">
+    <a href="/" class="brand">{{ app_name }}</a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="/" class="{% if active_path == '/' %}active{% endif %}">Dashboard</a>
+      <a href="/add" class="{% if active_path == '/add' %}active{% endif %}">Add</a>
+      <a href="/transactions" class="{% if active_path == '/transactions' %}active{% endif %}">History</a>
+      <a href="/recurring" class="{% if active_path == '/recurring' %}active{% endif %}">Recurring</a>
+      <a href="/settings" class="{% if active_path == '/settings' %}active{% endif %}">Settings</a>
+    </nav>
+    <form method="post" action="/logout" class="logout-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="btn-ghost">Sign out</button>
+    </form>
+  </header>
+  {% endif %}
+
+  <main class="container {% if not user %}container-narrow{% endif %}">
+    {% if flash %}
+      <div class="alert alert-ok" role="status">{{ flash }}</div>
+    {% endif %}
+    {% if error %}
+      <div class="alert alert-danger" role="alert">{{ error }}</div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+
+  {% if user %}
+  <nav class="bottom-nav" aria-label="Mobile navigation">
+    <a href="/" class="{% if active_path == '/' %}active{% endif %}">Home</a>
+    <a href="/transactions" class="{% if active_path == '/transactions' %}active{% endif %}">History</a>
+    <a href="/add" class="fab {% if active_path == '/add' %}active{% endif %}">+ Add</a>
+    <a href="/recurring" class="{% if active_path == '/recurring' %}active{% endif %}">Salary</a>
+    <a href="/settings" class="{% if active_path == '/settings' %}active{% endif %}">Settings</a>
+  </nav>
+  {% endif %}
+</body>
+</html>
