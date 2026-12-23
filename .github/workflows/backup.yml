@@ -28,12 +28,55 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
 
-      - name: Install pg_dump (PGDG) and age
+      - name: Install pg_dump (PGDG)
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends postgresql-common age
+          sudo apt-get install -y --no-install-recommends postgresql-common ca-certificates
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get install -y --no-install-recommends "postgresql-client-${PG_MAJOR_VERSION}"
+
+      - name: Install latest age release (supports post-quantum keys)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, shutil, tarfile, urllib.request
+          req = urllib.request.Request(
+              "https://api.github.com/repos/FiloSottile/age/releases/latest",
+              headers={
+                  "Authorization": f"Bearer {os.environ['GH_TOKEN']}",
+                  "Accept": "application/vnd.github+json",
+                  "User-Agent": "budget-app-backup-workflow",
+              },
+          )
+          with urllib.request.urlopen(req, timeout=30) as resp:
+              release = json.load(resp)
+          asset = next(a for a in release["assets"] if a["name"].endswith("linux-amd64.tar.gz"))
+          with urllib.request.urlopen(asset["browser_download_url"], timeout=60) as resp:
+              blob = resp.read()
+          digest = asset.get("digest") or ""
+          if digest.startswith("sha256:"):
+              actual = hashlib.sha256(blob).hexdigest()
+              expected = digest.split(":", 1)[1]
+              if actual != expected:
+                  raise SystemExit(f"SHA-256 mismatch: {actual} != {expected}")
+          tar_path = pathlib.Path("/tmp/age.tar.gz")
+          tar_path.write_bytes(blob)
+          extract_dir = pathlib.Path("/tmp/age-extract")
+          if extract_dir.exists():
+              shutil.rmtree(extract_dir)
+          extract_dir.mkdir(parents=True)
+          with tarfile.open(tar_path, "r:gz") as tf:
+              tf.extractall(extract_dir, filter="data")
+          stage_dir = pathlib.Path("/tmp/age-bin")
+          stage_dir.mkdir(parents=True, exist_ok=True)
+          for bin_name in ("age", "age-keygen"):
+              src = next(m for m in extract_dir.rglob(bin_name) if m.is_file())
+              shutil.copy2(src, stage_dir / bin_name)
+          PY
+          sudo install -m 0755 /tmp/age-bin/age /tmp/age-bin/age-keygen /usr/local/bin/
+          rm -rf /tmp/age.tar.gz /tmp/age-extract /tmp/age-bin
+          age --version
 
       - name: Install app dependencies
         run: |
